@@ -1,0 +1,14 @@
+[env]
+# On Windows GNU hosts where a legacy 32-bit MinGW gcc.exe precedes MinGW-w64 on PATH,
+# cc-rs defaults to unprefixed `gcc` for native builds and fails with `-m64`.
+# Using the standard 64-bit MinGW-w64 driver ensures clean builds for `ring` and `rusqlite`
+# without hardcoding any machine-specific paths (still overridable via environment variables).
+CC_x86_64_pc_windows_gnu = "x86_64-w64-mingw32-gcc"
+AR_x86_64_pc_windows_gnu = "x86_64-w64-mingw32-gcc-ar"
+
+[target.x86_64-pc-windows-gnu]
+# Use Rust's bundled self-contained MinGW linker/dlltool/CRT (`rust-mingw`) so `rustc`
+# does not pick up a legacy 32-bit `dlltool.exe` from PATH when compiling `raw-dylib`
+# crates (`windows-sys`), and links cleanly against standard msvcrt.dll.
+# Overridable via CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS if cross-compiling.
+rustflags = ["-C", "link-self-contained=yes"]

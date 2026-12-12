@@ -1,0 +1,11 @@
+{
+  "name": "Soát vé GAME ON - Hùng Vương Concert",
+  "short_name": "Soát vé",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FCF1F2",
+  "theme_color": "#AF1C2B",
+  "lang": "vi"
+}

@@ -1,0 +1,114 @@
+name: Build & Release (Windows + macOS)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: Build macOS Universal (Apple Silicon + Intel)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust targets (arm64 + x86_64)
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Build Apple Silicon (aarch64-apple-darwin)
+        run: cargo build --release --target aarch64-apple-darwin
+
+      - name: Build Intel (x86_64-apple-darwin)
+        run: cargo build --release --target x86_64-apple-darwin
+
+      - name: Package macOS Universal bundle
+        run: |
+          OUT="release/SoatVe-GameOn-macOS-universal"
+          mkdir -p "$OUT/data"
+          lipo -create \
+            target/aarch64-apple-darwin/release/soatve \
+            target/x86_64-apple-darwin/release/soatve \
+            -output "$OUT/soatve"
+          chmod +x "$OUT/soatve"
+          cp start.sh start.command README.md "$OUT/"
+          chmod +x "$OUT/start.sh" "$OUT/start.command"
+          cat > "$OUT/HUONG-DAN-CHAY.txt" <<'EOF'
+          HỆ THỐNG SOÁT VÉ OFFLINE - HÙNG VƯƠNG CONCERT: GAME ON
+          Bản macOS Universal (chạy cả Apple Silicon M1/M2/M3/M4 và Intel), không cần Node.js/Rust/Internet.
+
+          CÁCH CHẠY:
+            1. Giải nén file .zip ra một thư mục (ví dụ Desktop).
+            2. Nhấp đúp "start.command" (lần đầu nếu macOS báo không rõ nhà phát triển:
+               chuột phải vào start.command -> Open -> Open, hoặc mở Terminal chạy: xattr -cr . ).
+            3. Trình duyệt tự mở trang quản lý. Bấm "Nhập file" để nhập danh sách vé (.json / .csv).
+            4. Điện thoại nhân viên cùng Wi-Fi quét mã QR trên cửa sổ Terminal (hoặc /qr).
+
+          TẮT HỆ THỐNG: bấm Ctrl + C hoặc đóng cửa sổ Terminal.
+          EOF
+          (cd release && zip -qry SoatVe-GameOn-macOS-universal.zip SoatVe-GameOn-macOS-universal)
+          ls -lh release/SoatVe-GameOn-macOS-universal.zip "$OUT/soatve"
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoatVe-GameOn-macOS-universal
+          path: release/SoatVe-GameOn-macOS-universal.zip
+
+  build-windows:
+    name: Build Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Windows release (static CRT)
+        shell: pwsh
+        env:
+          RUSTFLAGS: "-C target-feature=+crt-static"
+        run: |
+          cargo build --release
+          pwsh -NoProfile -File scripts/build-release.ps1 -SkipBuild
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoatVe-GameOn-Windows-x64
+          path: |
+            release/SoatVe-GameOn-Windows-x64.zip
+            target/release/soatve.exe
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-macos, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          NOTES="Bản phát hành tự động cho Windows (x64) và macOS Universal (Apple Silicon + Intel).
+          - **Windows:** tải \`soatve.exe\` (1 file duy nhất, nhấp đúp chạy ngay) hoặc \`SoatVe-GameOn-Windows-x64.zip\` (kèm \`start.bat\` tự mở tường lửa LAN).
+          - **macOS:** tải \`SoatVe-GameOn-macOS-universal.zip\`, giải nén và nhấp đúp \`start.command\`."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              dist/SoatVe-GameOn-Windows-x64/soatve.exe \
+              dist/SoatVe-GameOn-Windows-x64/SoatVe-GameOn-Windows-x64.zip \
+              dist/SoatVe-GameOn-macOS-universal/SoatVe-GameOn-macOS-universal.zip \
+              --clobber
+          else
+            gh release create "$TAG" \
+              dist/SoatVe-GameOn-Windows-x64/soatve.exe \
+              dist/SoatVe-GameOn-Windows-x64/SoatVe-GameOn-Windows-x64.zip \
+              dist/SoatVe-GameOn-macOS-universal/SoatVe-GameOn-macOS-universal.zip \
+              --title "SoatVe Rust $TAG (Windows + macOS)" \
+              --notes "$NOTES"
+          fi

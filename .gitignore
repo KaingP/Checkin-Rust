@@ -1,0 +1,41 @@
+# Rust build artifacts
+/target/
+/soatve
+/soatve.exe
+
+# Legacy Node artifacts (neu con sot)
+node_modules/
+runtime/
+
+data/backup/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/test_qrs/
+data/screenshots/
+data/tickets_export.*
+data/temp_*
+*.log
+.DS_Store
+Thumbs.db
+data/test-qr-print.html
+
+# Chứng chỉ SSL tự sinh theo IP LAN khi chạy server - KHÔNG commit private key
+certs/
+
+# DỮ LIỆU VÉ THẬT - TUYỆT ĐỐI KHÔNG ĐƯA LÊN INTERNET / GIT
+data/
+*.db
+*.db-wal
+*.db-shm
+*.xlsx
+*.xls
+/*.csv
+/*.json
+tickets*.json
+tickets*.csv
+*Orders*.json
+*orders*.json
+
+# Goi phat hanh
+release/
